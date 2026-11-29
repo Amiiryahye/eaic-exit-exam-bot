@@ -567,7 +567,43 @@ async def coming_soon(
     await update.effective_message.reply_text(
         "This feature is being prepared. Please check again soon."
     )
+async def leaderboard_command(update, context):
+    conn = get_connection()
 
+    rows = conn.execute("""
+        SELECT
+            c.full_name,
+            d.name AS department_name,
+            ea.score,
+            ea.total_questions,
+            ea.percentage
+        FROM exam_attempts ea
+        JOIN candidates c ON c.id = ea.candidate_id
+        JOIN departments d ON d.id = ea.department_id
+        WHERE ea.status = 'Completed'
+        ORDER BY ea.percentage DESC, ea.score DESC
+        LIMIT 10
+    """).fetchall()
+
+    conn.close()
+
+    if not rows:
+        await update.effective_message.reply_text(
+            "No examination results are available yet."
+        )
+        return
+
+    message = "🏆 EAIC TOP 10 STUDENTS\n\n"
+
+    for position, row in enumerate(rows, start=1):
+        message += (
+            f"{position}. {row['full_name']}\n"
+            f"Department: {row['department_name']}\n"
+            f"Score: {row['score']}/{row['total_questions']}\n"
+            f"Percentage: {row['percentage']:.1f}%\n\n"
+        )
+
+    await update.effective_message.reply_text(message)
 
 # ---------------------------------
 # MAIN APPLICATION
@@ -616,11 +652,18 @@ def main():
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("help", help_command))
     app.add_handler(CommandHandler("register", register_command))
-    app.add_handler(CommandHandler("subjects", subjects_command))
-    app.add_handler(CommandHandler("results", results_command))
-    app.add_handler(CommandHandler("profile", profile_command))
-    app.add_handler(CommandHandler("about", coming_soon))
 
+    app.add_handler(CommandHandler("subjects", subjects_command))
+    app.add_handler(CommandHandler("departments", subjects_command))
+
+    app.add_handler(CommandHandler("results", results_command))
+    app.add_handler(CommandHandler("myresults", results_command))
+
+    app.add_handler(CommandHandler("profile", profile_command))
+    app.add_handler(CommandHandler("myprofile", profile_command))
+
+    app.add_handler(CommandHandler("about", coming_soon)) 
+    app.add_handler(CommandHandler("leaderboard", leaderboard_command))
     app.add_handler(
         CallbackQueryHandler(
             handle_answer,
