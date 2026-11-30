@@ -168,7 +168,69 @@ def initialize_database():
 
     conn.commit()
     conn.close()
+    
+def import_questions(question_list):
+    conn = get_connection()
+    cursor = conn.cursor()
 
+    department = cursor.execute("""
+        SELECT id FROM departments
+        WHERE code = 'COMP.NUR'
+    """).fetchone()
+
+    if not department:
+        conn.close()
+        raise ValueError("COMP.NUR department not found!")
+
+    department_id = department["id"]
+    added = 0
+    skipped = 0
+
+    for q in question_list:
+        existing = cursor.execute("""
+            SELECT id FROM questions
+            WHERE department_id = ?
+            AND topic = ?
+            AND question_text = ?
+        """, (
+            department_id,
+            q["topic"],
+            q["question_text"]
+        )).fetchone()
+
+        if existing:
+            skipped += 1
+            continue
+
+        cursor.execute("""
+            INSERT INTO questions (
+                department_id, topic, question_text,
+                option_a, option_b, option_c, option_d,
+                correct_answer, explanation,
+                source_reference, difficulty, status
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            department_id,
+            q["topic"],
+            q["question_text"],
+            q["option_a"],
+            q["option_b"],
+            q["option_c"],
+            q["option_d"],
+            q["correct_answer"],
+            q["explanation"],
+            q["source_reference"],
+            "Intermediate–Advanced",
+            "Approved"
+        ))
+
+        added += 1
+
+    conn.commit()
+    conn.close()
+
+    return added, skipped
 
 if __name__ == "__main__":
     initialize_database()
